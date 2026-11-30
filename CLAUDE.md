@@ -194,6 +194,7 @@ tests/       Vitest: core.test.js (Logik inkl. „jedes Level ist mit unbegrenzt
   Wort (`.logo-word`). Das „o“ in „pop“ ist der Spreng-Kristall in WebGL (`render/logo-gem.js`: Candy-Würfel, leicht
   durchscheinend, Klarlack, pulsiert, dreht sich), wächst nach dem Laden heraus und schiebt die „p“ auseinander, ragt
   etwas über sie; ein unsichtbares „o“ darin sorgt fürs Kopieren als „corepop“. Ohne WebGL: CSS-Quadrat.
+- Favicon (`public/favicon.svg`): derselbe Kristall-Würfel als Candy-Würfel in Schrägansicht (Magenta, drei Töne, Glanzpunkt).
 - **Tutorial (Level 1, bis zum ersten Start, `corepop:tutorial`):** `ui/tutorial.js` – kleine gelbe Pyramide (3D,
   Spitze nach unten, dreht sich und federt; `column-view.setIndicator`/`updateIndicator`, läuft auch in der Pause) über dem
   vordersten Flieger der mittleren Spalte, darüber Sprechblase `game.tutorial` („Klick auf die Schiffe!“). Handschuh verworfen (las sich wie
@@ -296,6 +297,8 @@ tests/       Vitest: core.test.js (Logik inkl. „jedes Level ist mit unbegrenzt
 ## Teilen-Vorschau (SEO)
 - `layouts/Base.astro`: `canonical`, Open Graph (`og:*` inkl. `og:locale` + Alternativen aus `meta.ogLocale`) und
   Twitter-Card (`summary_large_image`). Absolute Adressen über `SITE_URL` (GitHub Actions setzt sie; lokal relativ).
+- README-Screenshots `docs/screenshot-*.webp`: 393 × 852 bei Pixeldichte 2 (Dev-Server, Dev-Toolbar entfernt, `?lang=de`,
+  Taste B für die Explosion), als WebP (`cwebp -q 82`).
 - Vorschaubild `public/og-image.jpg` (1200 × 630): Logo mit Kristall, Slogan, Explosion am Herz – Bildtext in
   `meta.imageAlt`. Neu erzeugen: HTML-Seite im Headless-Browser fotografieren (Schrift Sour Gummy), kein englischer
   Spieltext im Bild.
