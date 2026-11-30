@@ -15,14 +15,18 @@ Namen und Levels sind eigene Ideen. Keine Assets, Namen oder Levels aus bestehen
 ## Kernmechanik (Prototyp)
 - **Figur + Lolli-Kern:** Die Außenhaut stellt eine erkennbare Figur dar (Modell in `core/models/`, z. B. Asteroid mit
   Kratern; später Mond, eigene Raumschiffe/Stationen …). Darunter liegt ein bunter Kern in Schichten wie bei einem
-  Lolli (`level.core`, mehrere Farben einer Schicht als Spirale). 18 Level, **Bosse auf 5, 10 und 15** (`boss: true`, ~10 000 Voxel), Reihenfolge wie in `levels.js`:
+  Lolli (`level.core`, mehrere Farben einer Schicht als Spirale). 20 Level, **Bosse auf 5, 10, 15 und 20** (`boss: true`, ~10 000 Voxel), Reihenfolge wie in `levels.js`:
   1 `football`, 2 `heart`, 3 `basketball`, 4 `poop` (Häufchen, eigenes Design), **5 `pirateShip`** (Radius 26, ~10 900
   Voxel, Comic-Schiff mit Totenkopf-Segel, Kanonenrohren, Reling, Steuerrad, Hecklaterne, Wimpel, Anker), 6 `rocket`,
   7 `watermelon` (halb, mit Kernen), 8 `cherries` (Kirschpaar), 9 `avocado` (halb, mit Kern), **10 `tank`** (Comic-
   Panzer, eigenes Design), 11 `popsicle` (Eis am Stiel), 12 `panda` (Kopf), 13 `teddy` (Teddykopf), 14 `eyes`
   (Kulleraugen, schauen zur Seite – eigenes Design, kein Hersteller-Emoji; ersetzt ein Lachgesicht), **15 `mask`** (eigene Low-Poly-Maske, facettiert;
   die Augen sind Spreng-Kristalle an festen Stellen, `model.crystals` – bewusst nicht die Squid-Game-Masken), 16
-  `chicken`, 17 `mushroom` (Fliegenpilz), 18 `chest` (Schatztruhe). Gemeinsame
+  `chicken`, 17 `mushroom` (Fliegenpilz), 18 `chest` (Schatztruhe), 19 `coin` (dicke Goldmünze: vorn erhabener Stern,
+  hinten der corepop-Würfel in Schrägansicht, geriffelter Rand; Farben Gold/Dunkelgold/Hellgold `a`/`d`/`q`),
+  **20 `mask` mit `hands: true`** (Endboss: dieselbe Maske, seitlich zwei Hände, die nach uns greifen – Handfläche zur
+  Kamera, Krallen-Finger nach vorn gekrümmt, rosa Spitzen). `/dev/modelle/` zeigt je Level einen Eintrag (Varianten
+  eigens). Gemeinsame
   Formhelfer: `models/shapes.js`. Erfahrung: Bei ~16–20 Voxeln Durchmesser funktionieren nur **markante, kontrastreiche
   Formen und Muster** – feine Details (Krater, Mondflecken) gehen unter; ein Asteroid und ein Mond wurden deshalb
   verworfen. Kernfarben dürfen nicht in der Haut vorkommen (Test).
@@ -35,28 +39,22 @@ Namen und Levels sind eigene Ideen. Keine Assets, Namen oder Levels aus bestehen
   `tilt → grab → spin` in `asteroid-view.js`). Anfassen hält Taumeln und Eigendrehung an (`hold`); beim Loslassen
   dreht er mit dem Schwung weiter (`fling(x, y)`, Reibung `FLING_FRICTION`), danach setzen Taumeln und Eigendrehung
   weich wieder ein (`calm`, `CALM_RATE`).
-- **Förderband (seit 2026-11-24, ersetzt „Spalte = Plattform + Wischen“):** Unter dem Deck läuft ein Band mit
-  `BELT_LENGTH` (8) sichtbaren Plätzen nach links (`level.belt` Plätze/s, `DEFAULT_BELT_SPEED`; `core/game.js` →
-  `belt`, `queue` = Luke). Neue Flieger kommen rechts aus der Luke, je ein Platz Abstand; nimmt man einen heraus,
-  bleibt die Lücke – **Leerlauf** (2026-11-26): Sind nach dem ersten Start alle Plattformen frei, läuft das Band
-  `BELT_RUSH` (3×) schneller, weich ein/aus (`game.speed`); die Bots merken davon kaum etwas (ihr Hangar ist fast nie
-  leer), gedacht gegen das Warten im echten Spiel. Schussrate `fireEvery` 0,03 s (vorher 0,06; ändert die Levelzeit
-  nicht – gemessen –, fühlt sich aber knackiger an). Sonst bleibt die Lücke – außer im **Stauband-Fall** (2026-11-25, „Schiffe kommen nicht schnell genug nach“): Liegen weniger
-  als `BELT_MIN` (4) Flieger auf dem Band und ist eine Plattform frei, rutschen die hinteren mit `BELT_CATCHUP` (2,5
-  Plätze/s) bis auf einen Platz an den Vordermann auf; der vorderste fährt im Bandtempo. Immer aufrutschen hielt das
-  Band voll, am Ende fiel ständig einer herunter (schlauer Bot im Boss 17–67 % statt 100 %). L3 dafür `shuffle` 0,6. **Jeder Flieger auf dem Band ist antippbar** und fliegt auf **irgendeine freie Plattform**
-  (bevorzugt die darüber; keine frei → wackelt). Was links ankommt, **fällt herunter und ist weg** (`drop`): Dafür hat
-  jede Farbe Reserve-Munition (`level.reserve`, Standard 25 %, `DEFAULT_RESERVE` in `core/fleet.js`; Farben unter 50
-  Voxeln bekommen zwei gleiche Schiffe). Fällt ein Flieger, ohne den seine Farbe nicht mehr reicht (`game.essential`
-  – bewusst **ohne Warnung** auf dem Band, sonst wüsste man, was man als Nächstes drückt), ist das Spiel **verloren** (`lost`, reason `ammo`: „Vom Band gefallen!“). Ein
-  heruntergefallener **Spreng-Flieger** entschärft einen Kristall (wird normaler Block seiner Schichtfarbe,
-  `baseColor`, Munition +1 beim hintersten Schiff dieser Farbe, sonst zerfällt er).
-  Darstellung `render/belt-view.js` (Band mit laufenden Streifen, Rollen, Luke mit „+n“; Flieger liegen klein in
-  Parkstellung, wachsen aus der Luke, stürzen am Ende taumelnd ab, heben beim Start ab und richten sich auf; Flieger
-  fertiger Farben grau), Bedienung `ui/belt-input.js` (Antippen, Tasten 1–9);
-  über dem Band dreht Wischen die Figur.
-  Verworfen nach Spieltest: **Spalte = Plattform + vorderste Reihe wischen** – zu umständlich (erst schieben, dann
-  starten), mittlere Spalten hingen fest, Wischen wirkte wie Strafe, schwer lesbar. Davor: Parkdeck (UI-Reihe zu viel).
+- **Spalten mit nachrückenden Fliegern (seit 2026-11-30, ersetzt das Förderband):** Unter dem Deck stehen die Flieger in
+  `level.columns` Spalten (Standard = `slots`; reihum aus der Flotten-Reihenfolge verteilt, `core/game.js` → `columns`).
+  **Nur der vorderste je Spalte ist antippbar** (Antippen irgendwo auf der Spalte, Tasten 1–9 = Spalte) und fliegt auf
+  **irgendeine freie Plattform** (bevorzugt die darüber; keine frei → wackelt, vordere Flieger dimmen). Der nächste
+  **rückt sofort von unten nach** – kein Warten auf Nachschub (Grund für den Wechsel: „Das Laufband funktioniert nicht …
+  dann kann man schneller weitermachen“). Es fällt nichts weg: **Munition je Farbe = genau die Voxelzahl**, keine
+  Reserve, kein „vom Band gefallen“ – verloren nur noch durch „jam“. Ist eine Farbe fertig (Bruchstücke, Farbwechsel),
+  verlassen ihre übrigen Schiffe die Spalten (Ereignis `skip`, steigen auf und schrumpfen weg) – sonst würden sie eine
+  Spalte für immer verstopfen. Darstellung `render/column-view.js` (3 sichtbare je Spalte, `FORWARD` vor dem Deck –
+  dahinter verdeckte die gekippte Deckkante die vorderen; beim Start steigt der Flieger erst vor dem Deck hoch und
+  setzt dann von oben nach hinten auf, `hangar-view` → arriving –, vorn groß und schwebend,
+  dahinter kleiner/dunkler, „+n“ darunter; neue wachsen von unten herein), Bedienung `ui/column-input.js`; über den
+  Spalten dreht Wischen die Figur.
+  Verworfen: **Förderband** (2026-11-24 … 11-30: Band läuft nach links, jeder Flieger antippbar, was links ankommt fällt
+  herunter, Reserve-Munition, Stauband/Leerlauf-Beschleunigung) – man wartete zu viel auf Nachschub. **Spalte =
+  Plattform + vorderste Reihe wischen** – zu umständlich, mittlere Spalten hingen fest. Davor: Parkdeck (UI-Reihe zu viel).
 - Schiffsklassen 50/100/250 (`SHIP_CLASSES`, `MIN_AMMO` = 50 in `core/fleet.js`): Kleinere lohnen nicht, ein Rest
   unter 50 fliegt im vorigen Schiff derselben Farbe mit (nur Farben mit < 50 Blöcken insgesamt ergeben ein kleineres).
 - **Sichtregel (seit 2026-11-26, „nicht um die Ecke schießen“):** Ein Schiff trifft nur Flächen, die es **sieht** – sie
@@ -68,10 +66,9 @@ Namen und Levels sind eigene Ideen. Keine Assets, Namen oder Levels aus bestehen
   Verloren („jam“) weiterhin nur, wenn alle Plattformen blockiert sind. Bots drehen die Figur dafür (`simulate.js`:
   der schlaue dreht eine vorstehende Fläche direkt zum Schiff – auf die Winkelhalbierende Schiff/Kamera zu zielen war
   viel schlechter –, höchstens `AIM_RATE`; der zufällige wischt ab und zu ziellos).
-  Balance danach (8–12 Seeds): schlau meist 75–100 %; angepasst: L3 Band 0,2 + shuffle 0,3, L5/L10 Band 0,2 (L10
-  shuffle 0,3), L14 reserve 0,3, L15 shuffle 0,3 + reserve 0,35, L16 5 Plattformen. Beim Huhn ist der schlaue Bot
-  kaum besser als der zufällige (wartet zu lange ab, unverzichtbare fallen) – Bot-Schwäche, nicht das Level.
-  Achtung: `reserve` ändert die Band-Reihenfolge (Zufall) – Messungen mit wenigen Seeds schwanken stark.
+  Findet ein Schiff länger als `AIM_GIVE_UP` (3 s) nichts, dreht der schlaue Bot ziellos – sein Zielen drehte sonst in
+  manchen Lagen ewig auf dieselbe Fläche, die das Schiff doch nicht sieht (mit dem Band ging es trotzdem weiter, mit
+  Spalten stand das Spiel).
 - Ein Schiff im Slot schießt automatisch nur auf Voxel seiner Farbe, die **ganz außen** liegen: vor einer freien Fläche
   liegt in gerader Linie nichts mehr bis nach draußen (`clearRay` in `core/asteroid.js` – 3D-Gegenstück zu „erster Pixel
   einer Reihe“). Wände eines Lochs zählen nicht → man trägt Schicht für Schicht ab, statt dass Tunnel alle Farben
@@ -111,10 +108,9 @@ Namen und Levels sind eigene Ideen. Keine Assets, Namen oder Levels aus bestehen
   Stelle beleuchtet (`effects-view.js` → `flash`: 3 feste Punktlichter reihum – Lichter hinzufügen/entfernen würde die
   Shader neu übersetzen –, dazu ein Glanzpunkt). Dazu Blitz, Druckwelle, Funken. Erreicht die
   Druckwelle einen weiteren Kristall, geht der mit hoch. (Früher: fester Kugel-Brocken, der als Ganzes wegflog.) Sichtbare Kristalle werden bevorzugt beschossen.
-- **Ist eine Farbe fertig, bleiben ihre übrigen Schiffe auf dem Band (Falle, Wunsch des Users):** grau dargestellt,
-  gestartet finden sie nie ein Ziel und blockieren ihre Plattform für immer (`doomed` im Slot) – man lässt sie
-  herunterfallen (kostet nichts). Wer schon auf der Plattform steht, wenn seine Farbe fertig wird, fliegt ab.
-- Die Munition pro Farbe = Voxelanzahl + Reserve (siehe oben). Die Pakete werden von außen nach innen geschnitten und grob nach Schicht sortiert in die Band-Reihenfolge gebracht (machbar, aber nicht garantiert lösbar).
+- **Ist eine Farbe fertig,** verlassen ihre übrigen Schiffe die Spalten (`skip`); wer schon auf der Plattform steht,
+  fliegt ab. (Zur Band-Zeit blieben sie grau als Falle liegen – mit Spalten hätten sie eine Spalte für immer verstopft.)
+- Die Munition pro Farbe = Voxelanzahl. Die Pakete werden von außen nach innen geschnitten, grob nach Schicht sortiert und reihum auf die Spalten verteilt (machbar, aber nicht garantiert lösbar).
 
 ## Technik
 - **Astro 7 + Tailwind 4**, statische Seiten (`output: 'static'`), Three.js als npm-Paket. Aufbau wie `../wyrfl`.
@@ -141,9 +137,9 @@ src/
     core/    REINE Spiellogik: kein three.js, kein DOM, kein Math.random() → testbar, deterministisch per Seed
              rng · colors · levels · asteroid (Voxel, Freiliegen, facing, Kristalle) · fleet (Munitions-Pakete) · game (Ablauf)
     render/  Darstellung, liest nur aus core: stage (Layout-Stapel Körper/Deck/Schlange) · asteroid-view · hangar-view ·
-             belt-view (3D-Förderband, gibt Modelle beim Start an den Hangar) · ship-model · effects-view (Schüsse,
+             column-view (3D-Spalten, gibt Modelle beim Start an den Hangar) · ship-model · effects-view (Schüsse,
              Funken, Bruchstücke) · starfield · frame-loop · easing
-    ui/      Bedienung/DOM: belt-input (Antippen auf dem Band) · drag-rotate · hud · dialog · toast · hint · icons
+    ui/      Bedienung/DOM: column-input (Antippen einer Spalte) · drag-rotate · hud · dialog · toast · hint · icons
     store/   localStorage – Fortschritt verwürfelt + signiert wie in ../wyrfl (secure.js: `c1.<nonce>.<mac>.<data>`, an den
              Speicherschlüssel gebunden; Klartext/geänderte/kopierte Werte werden ignoriert – Schummelschutz gegen die
              Entwicklerwerkzeuge, keine echte Sicherheit). progress.js: `corepop:v1` = { unlocked }. Neue Fortschritts-
@@ -154,8 +150,8 @@ src/
     modes/   verdrahtet core + render + ui zu einem Spielmodus (solo.js; später battle.js)
 tests/       Vitest: core.test.js (Logik inkl. „jedes Level ist mit unbegrenztem Hangar gewinnbar“), i18n.test.js
 ```
-- `createGame(level, { seed })` liefert `launch(shipId, prefer)` und `step(dt, camera)`; alle geben **Ereignisse**
-  zurück (`launch`, `drop`, `defuse`, `blocked`, `fire`, `hit`, `fizzle`, `break`, `leave`, `free`, `recall`, `won`, `lost`). Der Modus reicht sie an Darstellung/UI weiter –
+- `createGame(level, { seed })` liefert `launch(column, prefer)` und `step(dt, camera)`; alle geben **Ereignisse**
+  zurück (`launch`, `skip`, `blocked`, `fire`, `hit`, `fizzle`, `break`, `leave`, `free`, `recall`, `won`, `lost`). Der Modus reicht sie an Darstellung/UI weiter –
   im Battle-Modus später auch ans Netzwerk.
 - Sichtbarkeit: Die Logik bekommt die Kameraposition im Voxel-Raster (`asteroidView.cameraInGrid(camera)`) und
   rechnet die Ausrichtung selbst. Konstanten: `FACING`, `BLOCKED_AFTER` und `TIMING` in `core/game.js`.
@@ -165,10 +161,10 @@ tests/       Vitest: core.test.js (Logik inkl. „jedes Level ist mit unbegrenzt
 ## Grundsätze (Priorität)
 - **Nichts poppt rein oder raus.** Alles, was erscheint, verschwindet oder sich ändert, bekommt einen Übergang –
   kurz (150–300 ms) ist okay, hart nie. Beispiele: Voxel schrumpfen weg, Asteroid wächst beim Laden hinein und
-  schrumpft beim Levelwechsel heraus, Hangar-Ringe/Labels blenden, Flieger fahren aufs Band und stürzen ab (`render/belt-view.js`),
+  schrumpft beim Levelwechsel heraus, Hangar-Ringe/Labels blenden, Flieger rücken in den Spalten nach (`render/column-view.js`),
   Dialoge/Menüs/Toasts blenden (`@starting-style`, `allow-discrete`), Seitenwechsel per View Transition (ClientRouter),
   Canvas blenden ein (`.fade-in`), skriptabhängige Inhalte per `.reveal`. Easing-Kurven: `render/easing.js`.
-  Förderband (3D): Flieger wachsen aus der Luke, fahren gleichmäßig, stürzen am Ende taumelnd ab.
+  Spalten (3D): Flieger gleiten beim Nachrücken, neue wachsen von unten herein, nicht mehr gebrauchte steigen auf und schrumpfen weg.
   Bei `prefers-reduced-motion` Bewegung weglassen, Überblendungen dürfen bleiben.
 - **Performance/Akku:** Jede Animation läuft über `render/frame-loop.js` mit fester Bildrate: Spiel `GAME_FPS` = 60,
   Hintergrund `BACKGROUND_FPS` = 30. Pixel-Ratio gedeckelt (Bühne 2, Sterne 1.5). Animationen bildratenunabhängig
@@ -184,7 +180,8 @@ tests/       Vitest: core.test.js (Logik inkl. „jedes Level ist mit unbegrenzt
 
 ## Look
 - 3D im Candy-Look: abgerundete, glänzende Würfel bündig ohne Fugen (`candyBox`, `candyMaterial` in
-  `render/asteroid-view.js`), Umgebungslicht (RoomEnvironment) + Randlichter blau/pink, gebackene Voxel-AO
+  `render/asteroid-view.js`), jeder **minimal schief und versetzt** wie zusammengesteckt (`JITTER_ANGLE` ~1,3°,
+  `JITTER_SHIFT`, fest je Würfel per Hash – Wunsch des Users: „wirklich minimal“), Umgebungslicht (RoomEnvironment) + Randlichter blau/pink, gebackene Voxel-AO
   (`render/voxel-ao.js`, Eckwerte pro Instanz, Shader-Patch) plus **Himmelslicht** (`aoSky`: Strahlen in 26 Richtungen
   bis `4 + 0,25·Radius` Voxel – Krater-Inneres dunkel, wird beim Aufräumen heller; nach Treffern begrenzt je Bild
   nachgerechnet und weich übergeblendet) und **Sonnenschatten** auf der Figur und den Explosionswürfeln (die
@@ -192,16 +189,16 @@ tests/       Vitest: core.test.js (Logik inkl. „jedes Level ist mit unbegrenzt
 - Hangar = Deck mit Landeplattformen (`render/hangar-view.js`), Schiff = eigenes Candy-Modell (`render/ship-model.js`;
   Teile sind unsichtbare Platzhalter, gezeichnet wird je Geometrie + Materialart ein InstancedMesh für alle Flieger –
   Farbe/Abdunkeln über die Instanzfarbe, neue Teile brauchen nichts extra),
-  darunter das Förderband mit denselben Modellen (Zahl auf dem Rumpf; auf der Plattform wandert sie in die Blase).
+  darunter die Spalten mit denselben Modellen (Zahl auf dem Rumpf; auf der Plattform wandert sie in die Blase).
 - Logo hüpft alle 3,6 s wie Gummi (ducken, strecken, platt landen; „pop“ etwas später) – `@keyframes logo-bounce` am
   Wort (`.logo-word`). Das „o“ in „pop“ ist der Spreng-Kristall in WebGL (`render/logo-gem.js`: Candy-Würfel, leicht
   durchscheinend, Klarlack, pulsiert, dreht sich), wächst nach dem Laden heraus und schiebt die „p“ auseinander, ragt
   etwas über sie; ein unsichtbares „o“ darin sorgt fürs Kopieren als „corepop“. Ohne WebGL: CSS-Quadrat.
 - **Tutorial (Level 1, bis zum ersten Start, `corepop:tutorial`):** `ui/tutorial.js` – kleine gelbe Pyramide (3D,
-  Spitze nach unten, dreht sich und federt; `belt-view.setIndicator`/`updateIndicator`, läuft auch in der Pause) über dem
-  vordersten Flieger, darüber Sprechblase `game.tutorial` („Klick auf die Schiffe!“). Handschuh verworfen (las sich wie
+  Spitze nach unten, dreht sich und federt; `column-view.setIndicator`/`updateIndicator`, läuft auch in der Pause) über dem
+  vordersten Flieger der mittleren Spalte, darüber Sprechblase `game.tutorial` („Klick auf die Schiffe!“). Handschuh verworfen (las sich wie
   ein Mittelfinger, auch der zweite Entwurf gefiel nicht). Nach
-  2,5 s ohne Antippen oder kurz vor dem Bandende pausiert das Spiel (`tutorial.paused` → `solo.js` überspringt das
+  2,5 s ohne Antippen pausiert das Spiel (`tutorial.paused` → `solo.js` überspringt das
   Update) und eine Fokus-Maske (radial-gradient mit Loch) blendet ein. Ebene lässt Antippen durch. Stil `.tutorial-*`.
 - Kopfzeile: Zurück · Level · Candy-Fortschrittsbalken · Zahnrad → Optionen-Dialog (Sprache + „Über“ mit Credits aus
   `src/data/credits.js`). Spiel pausiert, solange die Optionen offen sind. Bedienhinweis nur bis zum ersten Start.
@@ -251,8 +248,7 @@ tests/       Vitest: core.test.js (Logik inkl. „jedes Level ist mit unbegrenzt
   Musik, Effekte und Start nutzen den festgehaltenen Echtzeit-Kontext – während `Tone.Offline` zeigt `Tone.getContext()`
   auf den Offline-Kontext (sonst „different audio context“, Musik blieb stumm).
 - **Effekte** (`sfx.js`): Laser (Pulswellen-„Pju“, gedrosselt), Treffer-Plopp mit Tonhöhe je Blockfarbe (pentatonisch),
-  Explosion (Rauschen + Bass, Supernova größer), Start (Wusch; Spreng-Flieger mit Warn-Piepsen), Abflug, Absturz vom
-  Band (Rutschpfeife), blockiert („oh-oh“, Ereignis `blocked`), „geht nicht“, Entschärfen, Specials, Sterne im
+  Explosion (Rauschen + Bass, Supernova größer), Start (Wusch; Spreng-Flieger mit Warn-Piepsen), Abflug, blockiert („oh-oh“, Ereignis `blocked`), „geht nicht“, Entschärfen, Specials, Sterne im
   Sieg-Dialog (`dialog.show({ onStar })`), Sieg-Fanfare, verloren.
 - Optionen: Schalter Musik / Effekte (`store/sound.js`, `corepop:sound`, Klartext).
 
@@ -267,14 +263,14 @@ tests/       Vitest: core.test.js (Logik inkl. „jedes Level ist mit unbegrenzt
   bei 100 % kurzes Aufglühen (`.is-ready`); Antippen gesperrt → Toast `special.locked` „… ab Level n“),
   freigeschaltet nach Level (`SPECIALS` in `store/progress.js`): **Plattform +1** ab L3 (schwebende Zusatz-Plattform
   rechts oberhalb des Decks – eine Plattform mehr), **Farbwechsel** ab L5 (Knopf, dann
-  Flieger auf dem Band antippen: bis zu 60 äußerste Blöcke anderer Farben bekommen seine Farbe, er die Schüsse dazu), **Supernova**
+  Spalte antippen: bis zu 60 äußerste Blöcke anderer Farben bekommen die Farbe ihres vordersten Fliegers, er die Schüsse dazu), **Supernova**
   ab L4 (Riesen-Explosion am vordersten Punkt, `blastPower` × `NOVA_POWER` 2,6: L4 ~50 %, Boss ~31 % plus Kettenreaktion
   über Kristalle) mit **Ladung über Level hinweg** (`novaCharge`/`setNovaCharge` in progress.js, frisch = voll): Einsetzen
   verbraucht sie, jeder zerstörte Block lädt `1/(Blöcke × NOVA_RECHARGE)` nach (≈ 2 Level; eigene Bruchstücke nicht) –
   sofort zünden oder für den Boss aufheben. Ladestand = Füllanzeige, Toast `special.charging`; gespeichert bei
   Levelende/Einsetzen/Verlassen, **Zurückziehen** ab L8 (Knopf, dann Flieger auf
-  dem Deck antippen – `hangar-view.pick`: er fliegt zur Luke und kommt mit Restmunition als Nächstes wieder aufs Band,
-  `queue.unshift`; Schüsse in der Luft fliegen weiter, `shooter` in `core/game.js`).
+  dem Deck antippen – `hangar-view.pick`: er fliegt mit Restmunition vorn in die Spalte darunter zurück,
+  `columns[…].unshift`; Schüsse in der Luft fliegen weiter, `shooter` in `core/game.js`).
 - **Flieger-Designs** (`render/ship-model.js`, Option `design`): classic, paper (6 ★), gummy (14 ★), rocket (24 ★),
   ufo (34 ★) – `DESIGNS` in `store/progress.js`, Auswahl im Optionen-Dialog (gilt ab dem nächsten Level).
 - Spielstand: `corepop:v1` = { unlocked, stars, design }, verwürfelt + signiert (`store/secure.js`).
@@ -285,13 +281,13 @@ tests/       Vitest: core.test.js (Logik inkl. „jedes Level ist mit unbegrenzt
 - `ddev exec node scripts/balance.mjs [level] [seeds]` → Gewinnquoten beider Bots je Level (0 = alle; Standard 8 Seeds).
 - Regler pro Level: **`slots`** (wichtigster Hebel: 5 → 4 → 3), `shuffle` (0 … 1.8, mischt tiefe Kernschiffe nach
   vorn, `core/fleet.js`), `spin`, `ships` (Mischung der Schiffsklassen 50/100/250, `SHIP_CLASSES`; dazu je
-  Spreng-Block ein Spreng-Flieger), `skin`, `core`. 2 Plattformen waren selbst für den schlauen Bot meist unlösbar.
-- **Stand 2026-11-24 (Förderband, 24 Seeds, Reserve 0,25):** schlauer Bot 96–100 % auf allen Leveln, Zufall 79 % (L1)
-  → 38–46 % (L2–5) → 13–33 % (L7–13), Boss 4 %. Ein Schiff ist bei Tempo 0,25 ca. 32 s auf dem Band. Levelzeit ≈
-  Schiffszahl ÷ Tempo (Lücken schließen sich nicht; Boss ~280 s) – Idee: Band beschleunigen, wenn es fast leer ist.
-  250er-Schiffe nur noch in L2 und beim Boss (feuern lange, in kleinen Farben sofort unverzichtbar). Regler pro Level
-  jetzt auch `belt` (Tempo). Bots (`simulate.js`): `random` tippt blind, `smart` rettet unverzichtbare Schiffe kurz vor
-  dem Bandende, startet sonst das nützlichste, hält dafür eine Plattform frei, startet nie Schiffe fertiger Farben.
+  Spreng-Block ein Spreng-Flieger), `skin`, `core`, `columns` (Standard = `slots`; mehr Spalten = mehr Auswahl).
+- **Stand 2026-11-30 (Spalten, 6 Seeds):** schlauer Bot 83–100 % (L14 nach Messung shuffle 1,5 → 1,2), Zufall 100 %
+  (L1) → 17–83 % (L2–11) → 33–67 % (L12–19), Endboss 17 %. Ohne Durchmischung und mit 4–5 Plattformen gewann der
+  Zufall mit Spalten fast immer (kein Zeitdruck, nichts fällt weg) – Hebel jetzt: 3 Plattformen ab L3, Bosse 4,
+  `shuffle` 0,3 → 1,8 über die Level, ab L9 teils 4 Spalten bei 3 Plattformen. Bots (`simulate.js`): `random` tippt
+  eine zufällige Spalte, `smart` startet das nützlichste vordere Schiff (etwas zählt, was dahinter nachrückt), wartet,
+  solange im Hangar noch freigelegt wird, schaufelt sonst frei. Bosse dauern ~6–8 min Spielzeit.
 - Kernschichten: gleichmäßig über die Tiefe, innere wachsen aber nach außen, bis jede Farbe ≥ 50 Voxel hat
   (`MIN_LAYER` in `core/asteroid.js`) – sonst hatten schmale Figuren innen 1–30 Voxel (Mini-Schiffe).
 - Leistung: `asteroid.targets` (freiliegende lebende Voxel je Farbe) wird laufend gepflegt – die Zielsuche geht nur
@@ -320,7 +316,7 @@ tests/       Vitest: core.test.js (Logik inkl. „jedes Level ist mit unbegrenzt
 - **Dev-Profiler** (`src/scripts/dev/profiler.js`, nur Dev-Server/`PUBLIC_DEBUG=true`, eigener Chunk): im Spiel Taste **I**
   oder `?profiler` (Handy). Bildrate + Verlauf, CPU-Zeit Update/Render (`stage.onFrame`), GPU-Zeit (nur mit
   `EXT_disjoint_timer_query_webgl2`), Draw-Calls, Dreiecke, teuerste Objekte (Namen der Gruppen: Figur, Hangar,
-  Förderband, Flieger, Effekte), Grafik-Stufe 0–3 umschalten (`setQuality`), **Drahtgitter** (`scene.overrideMaterial`).
+  Spalten, Flieger, Effekte), Grafik-Stufe 0–3 umschalten (`setQuality`), **Drahtgitter** (`scene.overrideMaterial`).
   Befund 2026-11-24 → behoben: Die Figur zeichnete **alle** Instanzen, auch verborgene mit Null-Skalierung (Boss ~10 900
   statt ~4 600 Würfel); jetzt dicht gepackt (`asteroid-view.js`: `slotOf`/`voxelAt`, `mesh.count`, AO je Voxel als
   Quelle in `voxel-ao.js` → `place`). Flieger waren ~56 Meshes = Draw-Calls; jetzt gesammelt (`attachShipBatches` in
@@ -331,7 +327,7 @@ tests/       Vitest: core.test.js (Logik inkl. „jedes Level ist mit unbegrenzt
 - Testen im Browser ohne Klicken: headless Chromium per DevTools-Pipe (rAF läuft in `--virtual-time-budget` NICHT).
 - Spielbildschirm ist Vollbild (`Base fullscreen`, `h-dvh`), Safe-Areas über `env(safe-area-inset-*)`.
 - Die Bühne passt sich per ResizeObserver an ihren Container an; der Kameraabstand richtet sich nach
-  Breite (Deck mit 5 Plattformen) bzw. Höhe (Stapel Körper → Deck → Förderband, `STACK` in `render/stage.js`).
+  Breite (Deck mit 5 Plattformen) bzw. Höhe (Stapel Körper → Deck → Spalten, `STACK` in `render/stage.js`).
 
 ## Multiplayer (geplant, noch nicht gebaut)
 - Battle mit bis zu 4 Spielern, Verbindung per QR-Code wie in `../wyrfl` (`src/scripts/duel/rtc.js`: WebRTC ohne

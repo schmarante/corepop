@@ -121,9 +121,6 @@ export function createSfx(Tone, out) {
       sweep(glide(), 820, 240, 0.4, 0.38);
       hiss({ from: 4000, to: 400, decay: 0.45, filter: 'bandpass', velocity: 0.5 });
     },
-    drop() {
-      sweep(glide(), 950, 160, 0.6, 0.55, 0.6);
-    },
     blocked() {
       // „oh-oh“: zwei fallende Töne
       const voice = low(0, 0.14);
@@ -132,10 +129,6 @@ export function createSfx(Tone, out) {
     },
     nope() {
       sweep(low(), 140, 110, 0.08, 0.07, 0.6);
-    },
-    defuse() {
-      hiss({ from: 6000, to: 1500, decay: 0.4, type: 'white', filter: 'bandpass', velocity: 0.5 });
-      sweep(glide(), 520, 180, 0.35, 0.3, 0.5);
     },
     /** Explosion – `strength` 0 … 1 (Menge der Bruchstücke), Supernova größer */
     explode(strength = 0.5, nova = false) {

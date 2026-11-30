@@ -10,7 +10,7 @@
   },
   "home": {
     "claim": "Knack den Kern – Farbe für Farbe.",
-    "intro": "Tippe Flieger auf dem Förderband an – sie schießen nur auf Blöcke ihrer Farbe, die ganz außen liegen und die sie sehen. Dreh die Figur zu ihnen! Aber Vorsicht: Was vom Band fällt, ist weg.",
+    "intro": "Tippe die vordersten Flieger in den Spalten an – sie schießen nur auf Blöcke ihrer Farbe, die ganz außen liegen und die sie sehen. Dreh die Figur zu ihnen! Aber Vorsicht: Wer kein Ziel findet, blockiert seine Plattform.",
     "play": "Spielen",
     "continue": "Weiter mit Level {n}",
     "levels": "Level",
@@ -20,21 +20,18 @@
     "level": "Level {n}",
     "progress": "Fortschritt",
     "stage": "Spielfeld: Figur, Hangar und Warteschlange. Tasten 1 bis 5 starten ein Schiff, Pfeiltasten schieben die vordere Reihe.",
-    "hint": "Tippe einen Flieger auf dem Band an – er fliegt auf eine freie Plattform. Er trifft nur Blöcke seiner Farbe, die ganz außen liegen und die er sieht – zieh an der Figur, um sie zu drehen. Was links vom Band fällt, ist weg.",
+    "hint": "Tippe eine Spalte an – ihr vorderster Flieger fliegt auf eine freie Plattform, der nächste rückt nach. Er trifft nur Blöcke seiner Farbe, die ganz außen liegen und die er sieht – zieh an der Figur, um sie zu drehen.",
     "tutorial": "Klick auf die Schiffe!",
     "more": "+{count}",
     "won": "Gepoppt!",
     "allDone": "Alle Level geschafft! 🚀",
     "lost": "Hangar blockiert!",
     "lostText": "Alle Plattformen sind belegt, und kein Flieger findet einen Block seiner Farbe, der ganz außen liegt. Starte Flieger erst, wenn genug von ihrer Farbe außen liegt.",
-    "lostAmmo": "Vom Band gefallen!",
-    "lostAmmoText": "Für {color} reicht die Munition nicht mehr. Behalte im Blick, welche Flieger noch gebraucht werden – und starte sie, bevor sie vom Band fallen.",
     "next": "Nächstes Level",
     "again": "Nochmal",
     "fromStart": "Von vorn",
     "noWebgl": "Dein Browser kann leider keine 3D-Grafik anzeigen.",
-    "breakOff": "Volltreffer! Sprengsatz gezündet",
-    "bomberGone": "Bomber vom Band gefallen – ein Kristall ist erloschen"
+    "breakOff": "Volltreffer! Sprengsatz gezündet"
   },
   "colors": {
     "w": "Silber",
@@ -46,6 +43,9 @@
     "c": "Creme",
     "k": "Graphit",
     "z": "Stahlgrau",
+    "a": "Gold",
+    "d": "Dunkelgold",
+    "q": "Hellgold",
     "r": "Rot",
     "o": "Orange",
     "y": "Gelb",
@@ -102,10 +102,10 @@
     },
     "recall": {
       "name": "Zurückziehen",
-      "hint": "Hol einen Flieger vom Deck zurück – er kommt als Nächstes wieder aufs Band."
+      "hint": "Hol einen Flieger vom Deck zurück – er stellt sich wieder vorn in seine Spalte."
     },
-    "pick": "Tippe einen Flieger auf dem Band an – die Hülle färbt sich in seine Farbe",
-    "recallPick": "Tippe einen Flieger auf dem Deck an – er fliegt zurück aufs Band",
+    "pick": "Tippe eine Spalte an – die Hülle färbt sich in die Farbe ihres vordersten Fliegers",
+    "recallPick": "Tippe einen Flieger auf dem Deck an – er fliegt zurück in seine Spalte",
     "unlocked": "{name} freigeschaltet!"
   },
   "stars": {

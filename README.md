@@ -10,8 +10,8 @@
 
 corepop is a free color-sorting puzzle game in 3D. A figure made of candy-colored cubes floats in space – a football, a heart, a pirate ship … – and under its skin sits a colorful core, layered like a lollipop. Your spaceships take it apart, layer by layer:
 
-- **Tap a ship on the conveyor belt** – it flies to a free landing pad and only hits blocks of **its own color** that lie **on the very outside**. If there are none, it blocks its pad. All pads blocked: game over.
-- **Watch the belt** – it keeps moving, and whatever falls off the end is gone. There is only a little spare ammo: if a ship you still need drops off, the level is lost.
+- **Tap a column** – its front ship flies to a free landing pad and the next one moves right up. A ship only hits blocks of **its own color** that lie **on the very outside** and in its sight – turn the figure towards it. If there are none, it blocks its pad. All pads blocked: game over.
+- **Pick wisely** – only the front ship of each column is ready, so think about which color is exposed right now and what moves up next.
 - **Blast crystals** – pulsing magenta cubes hidden in the inner layers. Hit one with a bomber and it explodes: the energy fades with distance and every cube in between, the blown-off cubes tumble into space one by one, bounce off the figure and fade into the dark.
 
 <p align="center">
@@ -20,7 +20,7 @@ corepop is a free color-sorting puzzle game in 3D. A figure made of candy-colore
   <img src="docs/screenshot-blast.webp" width="280" alt="A crystal explodes inside the heart and flings the cubes into space">
 </p>
 
-18 handmade figures in comic style, with three bosses of over 10,000 cubes each (a pirate ship, a tank and a faceted mask whose eyes are explosive crystals), up to three stars per level, unlockable specials (extra pad, recolor, supernova) and ship designs (paper plane, gummy bear, retro rocket, mini UFO). No sign-up, no ads, no tracking – progress stays in the browser. Languages: German and English.
+20 handmade figures in comic style, with four bosses of over 10,000 cubes each (a pirate ship, a tank, a faceted mask whose eyes are explosive crystals – and as the final boss the same mask with two hands reaching out for you), up to three stars per level, unlockable specials (extra pad, recolor, supernova) and ship designs (paper plane, gummy bear, retro rocket, mini UFO). No sign-up, no ads, no tracking – progress stays in the browser. Languages: German and English.
 
 ## Built with
 

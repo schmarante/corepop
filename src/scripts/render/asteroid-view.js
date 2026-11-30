@@ -33,6 +33,9 @@ const SWAY_Y = [[0.25, 0.19, 2.6]];
 const waves = (list, t) => list.reduce((sum, [amp, freq, phase]) => sum + amp * Math.sin(t * freq + phase), 0);
 const GAP = 1;           // Würfel liegen bündig aneinander – die gerundeten Kanten ergeben feine Rillen
 const BEVEL = 0.16;      // Rundung der Kanten (Anteil der Voxelgröße)
+/** Zusammengebaut statt gegossen: jeder Würfel sitzt minimal schief und versetzt (fest je Würfel, rein optisch) */
+const JITTER_ANGLE = 0.022;   // rad (~1,3°) höchstens
+const JITTER_SHIFT = 0.018;   // Anteil der Voxelgröße höchstens
 const PULSE = 5;         // rad/s – Puls der Spezial-Würfel
 const PULSE_WHITE = 0.55; // Anteil Weiß auf dem Höhepunkt des Pulses
 const GLITCH_EVERY = [1, 2];   // s zwischen zwei Glitches (zufällig) – nur Boss-Level
@@ -102,7 +105,22 @@ export function createAsteroidView(scene, asteroid, level, { glitch = false } = 
   const mesh = new THREE.InstancedMesh(candyBox(size), withVoxelAo(candyMaterial(), size * GAP), total);
   const matrix = new THREE.Matrix4();
   const color = new THREE.Color();
-  const place = v => matrix.makeTranslation(v.x * size, v.y * size, v.z * size);
+  const jitterQuat = new THREE.Quaternion();
+  const jitterAxis = new THREE.Vector3();
+  const jitterPos = new THREE.Vector3();
+  const unitScale = new THREE.Vector3(1, 1, 1);
+  /** feste kleine Schieflage und Versatz je Würfel (aus seinem Index gewürfelt) → jitterQuat, jitterPos */
+  function jitter(v) {
+    const r = k => hash01(v.i * 4 + k) * 2 - 1;
+    jitterAxis.set(r(0), r(1), r(2));
+    if (jitterAxis.lengthSq() < 1e-6) jitterAxis.set(0, 1, 0);
+    jitterQuat.setFromAxisAngle(jitterAxis.normalize(), r(3) * JITTER_ANGLE);
+    jitterPos.set(v.x + r(1) * JITTER_SHIFT, v.y + r(2) * JITTER_SHIFT, v.z + r(0) * JITTER_SHIFT).multiplyScalar(size);
+  }
+  const place = v => {
+    jitter(v);
+    return matrix.compose(jitterPos, jitterQuat, unitScale);
+  };
   /** Voxel-Index → wurde sichtbar (bleibt 1, auch wenn er danach weggeschossen wird) */
   const shown = new Uint8Array(total);
   /** Voxel-Index → Instanz-Platz (-1 = nicht im Mesh) und zurück */
@@ -224,7 +242,6 @@ export function createAsteroidView(scene, asteroid, level, { glitch = false } = 
   /** voxel.i → s seit dem Farbwechsel (Special) – blitzen auf und blenden in die neue Farbe */
   const recoloring = new Map();
   const position = new THREE.Vector3();
-  const quaternion = new THREE.Quaternion();
   const scaleVec = new THREE.Vector3();
   const cameraLocal = new THREE.Vector3();
   const quaternionWorld = new THREE.Quaternion();
@@ -367,7 +384,8 @@ export function createAsteroidView(scene, asteroid, level, { glitch = false } = 
           if (s < 0) continue;
           // erst kurz aufblähen und weiß aufblitzen, dann zusammenschrumpfen
           const k = p < 0.25 ? 1 + p * 0.5 : 1.125 * (1 - easeInCubic((p - 0.25) / 0.75));
-          mesh.setMatrixAt(s, matrix.compose(position.set(v.x * size, v.y * size, v.z * size), quaternion, scaleVec.setScalar(Math.max(0.001, k))));
+          jitter(v);
+          mesh.setMatrixAt(s, matrix.compose(jitterPos, jitterQuat, scaleVec.setScalar(Math.max(0.001, k))));
           mesh.setColorAt(s, voxelColor(v, color).lerp(WHITE, FLASH * (1 - p)));
         }
         mesh.instanceMatrix.needsUpdate = true;
@@ -564,14 +582,6 @@ export function createAsteroidView(scene, asteroid, level, { glitch = false } = 
     recolor(voxels) {
       for (const v of voxels) recoloring.set(v.i, 0);
     },
-    /** Kristall entschärft (game.js → defuse): der Spezial-Würfel schrumpft weg, darunter liegt ein normaler Block */
-    defuse(v) {
-      if (v.alive && visibleFromOutside(asteroid, v)) {
-        shown[v.i] = 1;
-        addInstance(v);   // in der Farbe der Schicht (game.js hat v.color schon umgestellt)
-      }
-      if (crystals.has(v.i)) crystals.get(v.i).dying = 0;
-    },
     dispose() {
       for (const { gem, glow } of crystals.values()) {
         gem.material.dispose();
@@ -583,4 +593,11 @@ export function createAsteroidView(scene, asteroid, level, { glitch = false } = 
       mesh.dispose();
     },
   };
+}
+
+/** Ganzzahl → fester Pseudozufall 0 … 1 (Integer-Hash, gleich bei jedem Laden) */
+function hash01(n) {
+  let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }

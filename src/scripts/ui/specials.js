@@ -2,7 +2,7 @@
 // gesperrte sind abgesoftet und füllen sich von unten mit dem Fortschritt bis zur Freischaltung (`progress` 0 … 1, siehe
 // modes/solo.js – geschaffte Level plus Anteil am laufenden); erreicht die Füllung 100 %, glüht der Knopf kurz auf.
 // Antippen eines gesperrten Knopfs → onLocked (Hinweis „ab Level n“). Freigeschaltet: je Versuch einmal einsetzbar
-// (danach blass). Der Farbwechsel und das Zurückziehen brauchen noch ein Ziel: Knopf pulsiert, bis ein Flieger (Band
+// (danach blass). Der Farbwechsel und das Zurückziehen brauchen noch ein Ziel: Knopf pulsiert, bis ein Flieger (Spalte
 // bzw. Deck) angetippt wird (nochmal tippen bricht ab).
 /**
  * @param {HTMLElement} root

@@ -28,6 +28,7 @@ import { cherriesModel, SKIN_COLORS as CHERRIES_SKIN } from './cherries.js';
 import { eyesModel, SKIN_COLORS as EYES_SKIN } from './eyes.js';
 import { tankModel, SKIN_COLORS as TANK_SKIN } from './tank.js';
 import { maskModel, SKIN_COLORS as MASK_SKIN } from './mask.js';
+import { coinModel, SKIN_COLORS as COIN_SKIN } from './coin.js';
 
 export const MODELS = {
   football: { build: footballModel, skinColors: FOOTBALL_SKIN },
@@ -48,4 +49,5 @@ export const MODELS = {
   eyes: { build: eyesModel, skinColors: EYES_SKIN },
   tank: { build: tankModel, skinColors: TANK_SKIN },
   mask: { build: maskModel, skinColors: MASK_SKIN },
+  coin: { build: coinModel, skinColors: COIN_SKIN },
 };

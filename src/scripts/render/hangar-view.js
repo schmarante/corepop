@@ -12,14 +12,14 @@ import { candyMaterial } from './asteroid-view.js';
 import { clamp01, easeInCubic, easeInOutCubic, easeOutBack, easeOutCubic } from './easing.js';
 
 export const SLOT_Z = 2;
-/** Abstand der Plattformen (= Spalten der Warteschlange, render/queue-view.js) */
+/** Abstand der Plattformen (und der Spalten darunter, render/column-view.js) */
 export const slotSpacing = count => Math.min(2.4, 10.5 / count);   // 5 Plattformen etwas enger, damit das Deck in MIN_HALF_WIDTH (stage.js) passt
 /** Munitions-Blase unter dem Schiff (Position im Modell, ship-model.js) */
 export const LABEL_BELOW = new THREE.Vector3(0, -1.15, 0);
 const DECK_TILT = 0.3;        // rad – Deck zur Kamera gekippt, damit man die Oberseite sieht
 const DECK_BELOW = 1.05;      // Abstand Schiffsmitte → Deck-Oberseite
 const ARRIVE_FROM = new THREE.Vector3(0, -4, 5);   // Anflug von vorn unten, falls kein Modell aus der Warteschlange kommt
-const ARRIVE_ARC = 0.6;       // Welteinheiten – der Start aus der Warteschlange hüpft leicht nach vorn
+const ARRIVE_ARC = 0.8;       // Welteinheiten – der Start aus der Spalte hüpft leicht nach vorn
 const UP = new THREE.Vector3(0, 1, 0);
 const UPRIGHT = new THREE.Quaternion();
 const APPEAR = 0.5;           // s – Deck wächst hinein
@@ -33,7 +33,7 @@ const RECOIL_DECAY = 14;      // 1/s
 const EXTRA_RISE = 1.7;       // Zusatz-Plattform: so viel höher als das Deck …
 const EXTRA_SIDE = 0.7;       // … und so weit rechts vom Deckrand
 const EXTRA_MAX_X = 5.2;      // höchstens (bleibt im Bild, stage.js MIN_HALF_WIDTH)
-const RECALL_TIME = 0.8;      // s – Rückflug zur Luke (Special Zurückziehen)
+export const RECALL_TIME = 0.8;   // s – Rückflug in die Spalte (Special Zurückziehen)
 const RECALL_ARC = 1.6;       // Welteinheiten – so hoch steigt er dabei
 const LABEL_SIZE = 0.72;      // Munitions-Blase auf der Plattform
 const PAD_FREE = 0.95;        // Leuchtstärke freie / belegte Plattform
@@ -95,7 +95,7 @@ export function createHangarView(scene, slotCount) {
   let vanish = null;
   /** Slot-Index → { model, aim: Vector3 | null, recoil: number, t: number } */
   const ships = new Map();
-  /** zurückgezogene Schiffe auf dem Weg zur Luke: { model, t, from, to, size } */
+  /** zurückgezogene Schiffe auf dem Weg in die Spalte: { model, t, from, to, size } */
   const returning = [];
   const pickPoint = new THREE.Vector3();
   const target = new THREE.Vector3();
@@ -143,7 +143,7 @@ export function createHangarView(scene, slotCount) {
       root.add(group);
       extra = { group, glow, halo, light: PAD_FREE, blocked: 0, age: 0 };
     },
-    /** Schiff landet auf der Plattform. `model`: das Modell aus der Warteschlange (queue-view → take) – es fliegt von
+    /** Schiff landet auf der Plattform. `model`: das Modell aus der Spalte (column-view → take) – es fliegt von
      *  dort hoch, die Zahl wandert vom Rumpf in die Blase darunter. Ohne Modell: Anflug von vorn unten. */
     add(slot, ship, model = null) {
       const from = model
@@ -179,7 +179,7 @@ export function createHangarView(scene, slotCount) {
       s.model.dispose();
       ships.delete(slot);
     },
-    /** Special Zurückziehen: Schiff hebt ab und fliegt zur Luke des Förderbands (`to`, Welt), schrumpft dort weg */
+    /** Special Zurückziehen: Schiff hebt ab und fliegt vorn in seine Spalte (`to`, Welt), schrumpft dort weg */
     recall(slot, to) {
       const s = ships.get(slot);
       if (!s) return;
@@ -202,7 +202,7 @@ export function createHangarView(scene, slotCount) {
     },
     update(slots, dt) {
       age += dt;
-      // zurückgezogene Schiffe: Bogen nach oben, dann hinunter zur Luke; Rumpf kippt in Flugrichtung, schrumpft am Ende
+      // zurückgezogene Schiffe: Bogen nach oben, dann hinunter in die Spalte; Rumpf kippt in Flugrichtung, schrumpft am Ende
       for (let i = returning.length - 1; i >= 0; i--) {
         const r = returning[i];
         r.t += dt;
@@ -253,13 +253,14 @@ export function createHangarView(scene, slotCount) {
         if (entry.phase === 'arriving') {
           const p = clamp01(entry.t / TIMING.arrive);
           const e = easeOutCubic(p);
+          // erst vor dem Deck hochsteigen, dann von oben nach hinten auf die Plattform – nie durch die Deckkante
           model.group.position.lerpVectors(s.from.position, home, e);
-          model.group.position.z += Math.sin(p * Math.PI) * ARRIVE_ARC;
+          model.group.position.z = s.from.position.z + (home.z - s.from.position.z) * easeInCubic(p) + Math.sin(p * Math.PI) * ARRIVE_ARC;
           size = s.from.size + (1 - s.from.size) * e;
           model.label.position.lerpVectors(s.from.label, LABEL_BELOW, e);
           model.label.scale.setScalar(s.from.labelSize + (LABEL_SIZE - s.from.labelSize) * e);
           model.setDim(0);
-          // aus der Parkstellung (Förderband) weich aufrichten, schon in der ersten Hälfte des Anflugs
+          // Lage aus der Spalte weich aufrichten, schon in der ersten Hälfte des Anflugs
           model.hull.quaternion.slerpQuaternions(s.from.turn, UPRIGHT, easeOutCubic(Math.min(1, p * 1.8)));
         } else if (entry.phase === 'ready') {
           model.group.position.copy(home);

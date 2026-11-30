@@ -7,7 +7,7 @@
 // Darunter jeweils eine Blase mit der Munition.
 //
 // Gezeichnet wird gesammelt (attachShipBatches, von stage.js an jede Szene gehängt): Die Teile eines Fliegers bleiben
-// als unsichtbare Platzhalter in seiner Hierarchie – Band und Hangar bewegen sie wie gewohnt –, vor jedem Bild landen
+// als unsichtbare Platzhalter in seiner Hierarchie – Spalten und Hangar bewegen sie wie gewohnt –, vor jedem Bild landen
 // ihre Lagen in einem InstancedMesh je Geometrie und Materialart. Spielfarbe und Abdunkeln laufen über die
 // Instanzfarbe. Vorher: je Flieger 5–16 Draw-Calls (13 Flieger ≈ 60–200), jetzt ein paar Dutzend insgesamt.
 // Aufbau: group (Position, Größe) → bob (Schweben, Rückstoß) → hull (Ausrichtung zum Ziel: lokal +Y = Nase, die

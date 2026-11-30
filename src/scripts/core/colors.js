@@ -11,6 +11,9 @@ export const COLORS = {
   c: 0xf3d6a2,   // Creme (Teddyschnauze, Eisstiel, Pilz-Unterseite)
   k: 0x474c72,   // Graphit (Panzer, Maske)
   z: 0x9aa1c4,   // Stahlgrau (Panzer, Maske)
+  a: 0xe0a92e,   // Gold (Münze)
+  d: 0x9a6418,   // Dunkelgold (Münze: Umrisse, Riffel)
+  q: 0xffe7a3,   // Hellgold (Münze: Prägung, Rand)
   // Spezial
   x: 0xff2bd6,   // Spreng-Magenta: Spreng-Blöcke und Spreng-Flieger (core/asteroid.js BLAST)
   // Kern

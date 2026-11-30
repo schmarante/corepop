@@ -4,24 +4,23 @@
 // Drehen: Die Schiffe treffen nur, was sie sehen (game.js → findTarget) – die Bots drehen die Figur deshalb wie ein
 // Spieler mit dem Finger (frei in alle Richtungen, höchstens AIM_RATE); solange sie drehen, ruht die Eigendrehung.
 //
-// Regel „Förderband“ (game.js): Die Schiffe fahren auf einem Band von rechts nach links; jedes sichtbare ist antippbar
-// und fliegt auf irgendeine freie Plattform. Was links ankommt, fällt herunter – dank Reserve-Munition (fleet.js) meist
-// verschmerzbar; fällt ein Schiff, ohne das seine Farbe nicht mehr reicht (`essential`), ist das Spiel verloren.
+// Regel „Spalten“ (game.js): Die Schiffe stehen in Spalten unter dem Deck; das vorderste jeder Spalte ist antippbar
+// und fliegt auf irgendeine freie Plattform, das nächste rückt nach.
 //
 // Bots (beide tippen im Takt `tapEvery`):
-//   random  tippt ohne nachzudenken ein zufälliges Schiff auf dem Band an – ein Spieler, der nicht hinschaut
-//   smart   schätzt je Schiff, wie viel seiner Munition es gerade loswird (Blöcke seiner Farbe ganz außen, minus was
-//           Schiffe derselben Farbe im Hangar schon abräumen; +1, wenn es dabei leer wird). Startet das nützlichste,
-//           sobald eine Plattform frei ist – ein nicht ganz nützliches nur, wenn im Hangar gerade nichts mehr läuft
-//           oder es wenigstens die Hälfte loswird und noch eine Plattform frei bleibt.
-//           Startet nie Schiffe fertiger Farben (sie blockierten für immer). Rettet ein unverzichtbares Schiff kurz vor
-//           dem Bandende auch ohne Ziel (Herunterfallen = verloren) – lässt dabei, wenn es geht, eine Plattform frei.
-//           Geht länger gar nichts, schaufelt er frei: Er startet das Schiff, dessen Farbe am ehesten auftaucht.
+//   random  tippt ohne nachzudenken eine zufällige Spalte an – ein Spieler, der nicht hinschaut
+//   smart   schätzt je vorderem Schiff, wie viel seiner Munition es gerade loswird (Blöcke seiner Farbe ganz außen,
+//           minus was Schiffe derselben Farbe im Hangar schon abräumen; +1, wenn es dabei leer wird) – etwas zählt
+//           auch, was dahinter nachrückt. Startet das nützlichste, sobald eine Plattform frei ist – ein nicht ganz
+//           nützliches nur, wenn im Hangar gerade nichts mehr läuft oder es wenigstens die Hälfte loswird und noch eine
+//           Plattform frei bleibt. Geht länger gar nichts, schaufelt er frei: Er startet das Schiff, dessen Farbe am
+//           ehesten auftaucht (oder hinter dem ein nützliches steht).
 //           Zielen: Steht ein Schiff ohne Ziel da, dreht er die Figur so, dass eine Fläche seiner Farbe (ganz außen)
 //           zu ihm zeigt – vorstehende Blöcke zuerst (solche Flächen zeigen auch zur Kamera; auf die Winkelhalbierende
 //           zwischen Schiff und Kamera zu zielen war deutlich schlechter).
+//           Findet ein Schiff so länger nichts (AIM_GIVE_UP), dreht er ziellos wie der Zufalls-Bot.
 //   random  dreht dazu ab und zu ziellos (Wischen in eine zufällige Richtung).
-import { createGame, BELT_LENGTH } from './game.js';
+import { createGame } from './game.js';
 import { createRng } from './rng.js';
 import { hittable, openNormals, clearRay, BLAST } from './asteroid.js';
 
@@ -33,25 +32,22 @@ const BODY_Y = HALF_HEIGHT * 0.2;
 const HANGAR_Y = -HALF_HEIGHT * 0.6;
 const SLOT_Z = 2;
 
-/** Schlauer Bot: Ein unverzichtbares Schiff unter dieser Bandposition wird gerettet (gestartet), ab RESCUE_EARLY schon,
- *  wenn danach noch eine Plattform frei bleibt */
-const RESCUE_AT = 1.2;
-const RESCUE_EARLY = 2.5;
-/** Schlauer Bot: Ist ein unverzichtbares Schiff näher als so viele Plätze am Bandende, hält er ihm eine Plattform frei */
-const RESCUE_AHEAD = 4.5;
 /** Schlauer Bot: so viele Taps in Folge ohne Fortschritt (Hangar ruhig, nichts Nützliches), bis er freischaufelt */
 const STUCK_TAPS = 5;
 /** Schlauer Bot: Wird ein Schiff mindestens diesen Anteil seiner Munition los, startet er es auch, während im Hangar
  *  noch geschossen wird – sofern danach eine Plattform frei bleibt */
 const HALF_USEFUL = 0.5;
-/** Schlauer Bot: Anteil der Reserve einer Farbe, ab dem ihm das Herunterfallen eines Schiffs zu teuer ist */
-const COSTLY = 0.5;
+/** Schlauer Bot: so viel zählt der Nutzen des Schiffs, das hinter dem vordersten nachrückt */
+const BEHIND = 0.3;
 /** rad/s – so schnell drehen die Bots die Figur höchstens (ein zügiges Wischen) */
 const AIM_RATE = 3;
 /** s – so lange ruht die Eigendrehung nach dem letzten Drehen (im Spiel: Schwung + weiches Wiedereinsetzen) */
 const AIM_HOLD = 1.2;
 /** s ohne Schuss, ab denen der schlaue Bot einem Schiff etwas zudreht */
 const AIM_IDLE = 0.2;
+/** s ohne Schuss, ab denen der schlaue Bot nicht mehr gezielt, sondern ziellos dreht (sein Zielen fand nichts – sonst
+ *  drehte er in manchen Lagen ewig auf dieselbe Fläche, die das Schiff doch nicht sieht) */
+const AIM_GIVE_UP = 3;
 /** Zufalls-Bot: alle so viele s ein Wisch von WILD_TIME s in eine zufällige Richtung */
 const WILD_EVERY = 2.5;
 const WILD_TIME = 0.5;
@@ -93,9 +89,9 @@ function toGrid(world, grab, angle, size) {
  * @param {object} level
  * @param {{ bot?: 'random' | 'smart', seed?: string, tapEvery?: number, dt?: number, maxTime?: number,
  *           onGame?: (game: object) => void }} [options]  onGame: bekommt das Spiel vorab – für Analysen (Endzustand ansehen)
- * @returns {{ won: boolean, reason: string | null, time: number, launches: number, drops: number, left: number,
- *             misfires: number, stars: number }}
- *   reason: warum verloren ('jam' | 'ammo' | 'time'), drops: heruntergefallene Schiffe, left: übrige Voxel
+ * @returns {{ won: boolean, reason: string | null, time: number, launches: number, left: number, misfires: number,
+ *             stars: number }}
+ *   reason: warum verloren ('jam' | 'time'), left: übrige Voxel
  */
 export function simulate(level, { bot = 'smart', seed = level.seed, tapEvery = 0.6, dt = 0.1, maxTime = 3000, onGame } = {}) {
   const game = createGame(level, { seed });
@@ -106,7 +102,6 @@ export function simulate(level, { bot = 'smart', seed = level.seed, tapEvery = 0
   let time = 0;
   let nextTap = 0;
   let launches = 0;
-  let drops = 0;
   let reason = null;
   let stuck = 0;   // Taps in Folge, in denen nichts ging (Hangar ruhig, nichts Nützliches)
   let grab = IDENTITY;   // Drehung durch Ziehen
@@ -164,28 +159,23 @@ export function simulate(level, { bot = 'smart', seed = level.seed, tapEvery = 0
     if (time >= wild.until) wild = null;
   }
 
-  /** Schiffe auf dem sichtbaren Band (antippbar), links zuerst */
-  const visible = () => game.belt.filter(item => item.pos <= BELT_LENGTH - 0.5);
-  const launch = (ship, prefer = 0) => {
-    if (game.launch(ship.id, prefer).length) launches++;
+  /** Spalten mit Schiffen (antippbar ist das vorderste) */
+  const filled = () => game.columns.flatMap((ships, column) => (ships.length ? [column] : []));
+  const launch = (column, prefer) => {
+    if (game.launch(column, prefer).length) launches++;
   };
 
   function randomTap() {
-    const items = visible();
-    if (!items.length) return;
-    launch(items[Math.floor(rng() * items.length)].ship, Math.floor(rng() * game.slots.length));
+    const columns = filled();
+    if (!columns.length) return;
+    launch(columns[Math.floor(rng() * columns.length)], Math.floor(rng() * game.slots.length));
   }
-
-  /** Farbe fertig: das Schiff findet nie mehr ein Ziel (gestartet blockiert es für immer) */
-  const finished = ship => !game.asteroid.aliveByColor.get(ship.color);
-  /** Teuer: Fällt es herunter, ist mehr als die Hälfte der übrigen Reserve seiner Farbe weg */
-  const costly = ship => ship.ammo > game.spare(ship.color) * COSTLY;
 
   function smartTap() {
     const free = game.slots.filter(e => !e).length;
     if (!free) return;
-    const items = visible().filter(item => !finished(item.ship));
-    if (!items.length) return;
+    const columns = filled();
+    if (!columns.length) return;
     // „im Hangar läuft noch etwas“: Schüsse unterwegs, ein Schiff im Anflug oder eins, das gerade noch geschossen hat
     // (blockierte Schiffe zählen nicht)
     const busy = game.shots.length > 0 || game.slots.some(e => e && (e.phase !== 'ready' || e.idle < 1));
@@ -201,58 +191,46 @@ export function simulate(level, { bot = 'smart', seed = level.seed, tapEvery = 0
     };
     /** Nutzen eines Schiffs jetzt: Anteil der Munition, den es loswird, +1 wenn es dabei leer wird (0 = nutzlos) */
     const value = ship => {
+      if (!ship) return 0;
       const used = Math.min(avail(ship.color), ship.ammo);
       return used ? used / ship.ammo + (used === ship.ammo ? 1 : 0) : 0;
     };
 
-    // 1. Rettung: ein unverzichtbares Schiff fällt gleich herunter (= verloren) – starten, auch ohne Ziel
-    const rescue = items.find(item => game.essential(item.ship) && (item.pos < RESCUE_AT || (item.pos < RESCUE_EARLY && free >= 2)));
-    if (rescue) {
-      stuck = 0;
-      return launch(rescue.ship);
-    }
-
-    // 2. das nützlichste Schiff – unverzichtbare zuerst, dann teure (ihr Herunterfallen kostet viel Reserve), bei
-    // Gleichstand das, das zuerst herunterfiele. Kommt ein unverzichtbares bald ans Bandende, bleibt für es eine
-    // Plattform frei; ein teures Schiff kurz vor dem Ende startet er auch, wenn es nur wenig loswird.
-    const urgent = items.some(item => game.essential(item.ship) && item.pos < RESCUE_AHEAD);
+    // 1. das nützlichste vordere Schiff (bei Gleichstand das, hinter dem ein nützlicheres nachrückt)
     let best = null;
+    let bestValue = 0;
     let bestScore = 0;
-    let pressing = false;
-    for (const item of items) {
-      const v = value(item.ship);
-      const essential = game.essential(item.ship);
-      if (!v || (urgent && free < 2 && !essential)) continue;
-      const weight = essential ? 0.5 : costly(item.ship) ? 0.25 : 0;
-      const score = v + weight + (BELT_LENGTH - item.pos) * 0.001;
+    for (const column of columns) {
+      const [front, next] = game.columns[column];
+      const v = value(front);
+      if (!v) continue;
+      const score = v + BEHIND * value(next);
       if (score > bestScore) {
         bestScore = score;
-        best = item;
-        pressing = weight > 0 && item.pos < RESCUE_AHEAD;
+        bestValue = v;
+        best = column;
       }
     }
-    if (best || busy) stuck = 0;
-    if (best && (value(best.ship) >= 1 || !busy || (free >= 2 && (pressing || value(best.ship) >= HALF_USEFUL)))) return launch(best.ship);
-    if (best || busy) return;   // abwarten: im Hangar wird noch freigelegt
+    if (best !== null || busy) stuck = 0;
+    if (best !== null && (bestValue >= 1 || !busy || (free >= 2 && bestValue >= HALF_USEFUL))) return launch(best);
+    if (best !== null || busy) return;   // abwarten: im Hangar wird noch freigelegt
 
-    // 3. Freischaufeln: Nichts auf dem Band hat ein Ziel, und im Hangar läuft nichts mehr. Meist bringt das Band bald
-    // Passendes – erst nach STUCK_TAPS Taps opfert er eine Plattform (nie die letzte) für das Schiff, dessen Farbe am
-    // ehesten auftaucht: viele freiliegende (aber noch verdeckte) Blöcke, sonst die flachste Schicht. Spreng-Flieger
-    // nicht (die warten nur auf ihren Kristall).
-    if (++stuck < STUCK_TAPS || free < 2) return;
+    // 2. Freischaufeln: Kein vorderes Schiff hat ein Ziel, und im Hangar läuft nichts mehr. Nach STUCK_TAPS Taps
+    // opfert er eine Plattform für das Schiff, hinter dem ein nützliches steht – sonst das, dessen Farbe am ehesten
+    // auftaucht: viele freiliegende (aber noch verdeckte) Blöcke, sonst die flachste Schicht. Spreng-Flieger zuletzt
+    // (die warten nur auf ihren Kristall).
+    if (++stuck < STUCK_TAPS) return;
     const minLayer = new Map();
     for (const v of game.asteroid.voxels)
       if (v.alive && !(minLayer.get(v.color) <= v.layer)) minLayer.set(v.color, v.layer);
-    const closeness = color => (game.asteroid.targets.get(color)?.size ?? 0) - inHangar(color) - minLayer.get(color) * 1000;
+    const closeness = column => {
+      const [front, next] = game.columns[column];
+      return value(next) * 1e6 + (front.color === BLAST ? -1e5 : 0) + (game.asteroid.targets.get(front.color)?.size ?? 0) - inHangar(front.color) - (minLayer.get(front.color) ?? 0) * 1000;
+    };
     let dig = null;
-    for (const item of items) {
-      if (item.ship.color === BLAST) continue;
-      if (!dig || closeness(item.ship.color) > closeness(dig.ship.color)) dig = item;
-    }
-    if (dig) {
-      stuck = 0;
-      launch(dig.ship);
-    }
+    for (const column of columns) if (dig === null || closeness(column) > closeness(dig)) dig = column;
+    stuck = 0;
+    launch(dig);
   }
 
   while (game.state === 'play' && time < maxTime) {
@@ -260,15 +238,13 @@ export function simulate(level, { bot = 'smart', seed = level.seed, tapEvery = 0
       (bot === 'random' ? randomTap : smartTap)();
       nextTap = time + tapEvery;
     }
-    if (bot === 'random') wildTurn(dt);
+    const lost = game.slots.some(e => e && e.phase === 'ready' && !e.blocked && e.ship.ammo > 0 && e.idle > AIM_GIVE_UP);
+    if (bot === 'random' || lost) wildTurn(dt);
     else aim(dt);
     if (time - turned > AIM_HOLD) angle += game.spin * dt;   // wie im Spiel: je weniger übrig, desto langsamer
     const camera = toGrid([0, -BODY_Y, CAMERA_DISTANCE], grab, angle, size);
     const origin = slot => toGrid(shipWorld(slot), grab, angle, size);
-    for (const e of game.step(dt, camera, origin)) {
-      if (e.type === 'drop') drops++;
-      else if (e.type === 'lost') reason = e.reason;
-    }
+    for (const e of game.step(dt, camera, origin)) if (e.type === 'lost') reason = e.reason;
     time += dt;
   }
   if (game.state === 'play') reason = 'time';
@@ -277,7 +253,6 @@ export function simulate(level, { bot = 'smart', seed = level.seed, tapEvery = 0
     reason,
     time: Math.round(time),
     launches,
-    drops,
     left: game.asteroid.alive,
     misfires: game.stats.misfires,
     stars: game.stars(),

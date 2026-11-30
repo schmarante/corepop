@@ -2,13 +2,13 @@
 // Markup: src/components/SoloGame.astro. Level aus ?level=n (1-basiert), höchstens bis zum freigeschalteten.
 import * as THREE from 'three';
 import { LEVELS, levelIndex } from '../core/levels.js';
-import { createGame, BELT_LENGTH } from '../core/game.js';
+import { createGame } from '../core/game.js';
 import { createStage } from '../render/stage.js';
 import { createAsteroidView } from '../render/asteroid-view.js';
-import { createHangarView } from '../render/hangar-view.js';
-import { createBeltView } from '../render/belt-view.js';
+import { createHangarView, RECALL_TIME } from '../render/hangar-view.js';
+import { createColumnView } from '../render/column-view.js';
 import { createEffectsView } from '../render/effects-view.js';
-import { attachBeltInput } from '../ui/belt-input.js';
+import { attachColumnInput } from '../ui/column-input.js';
 import { createHud } from '../ui/hud.js';
 import { createDialog } from '../ui/dialog.js';
 import { createToast } from '../ui/toast.js';
@@ -31,7 +31,7 @@ export function startSolo(root, locale) {
 
   let index = 0;
   let game = null;
-  let views = null;   // { asteroid, hangar, belt, effects } – pro Level neu
+  let views = null;   // { asteroid, hangar, columns, effects } – pro Level neu
   let outgoing = [];  // Ansichten des vorigen Levels, die noch herausschrumpfen: { views, game }
   let tutorial = null;   // nur im ersten Level, bis zum ersten Start (ui/tutorial.js)
 
@@ -42,7 +42,7 @@ export function startSolo(root, locale) {
     stage = createStage(canvas, {
       onLayout: placeViews,
       adaptive: true,   // zu langsam → Grafik-Stufe senken (render/quality.js)
-      // verdeckt: oben die Kopfzeile (unten nur der sichere Rand) – Körper, Hangar und Warteschlange kommen dazwischen
+      // verdeckt: oben die Kopfzeile (unten nur der sichere Rand) – Körper, Hangar und Spalten kommen dazwischen
       insets: () => {
         const play = $('[data-play]').getBoundingClientRect();
         const box = canvas.getBoundingClientRect();
@@ -59,7 +59,7 @@ export function startSolo(root, locale) {
   const hud = createHud(root, t);
   const dialog = createDialog($('[data-dialog]'));
   const toast = createToast($('[data-toast]'));
-  // Bildschirmpunkt → Flieger auf dem Band (fragt die Darstellung); null = nicht über dem Band, dort dreht Wischen.
+  // Bildschirmpunkt → Spalte (fragt die Darstellung); null = nicht über den Spalten, dort dreht Wischen.
   // Wartet „Zurückziehen“ auf ein Ziel, zählen auch die Flieger auf dem Deck.
   const ndc = new THREE.Vector2();
   function pickShip(x, y) {
@@ -70,12 +70,12 @@ export function startSolo(root, locale) {
       const slot = views.hangar.pick(ndc, stage.camera);
       if (slot !== null) return { recall: slot };
     }
-    return views.belt.pick(ndc, stage.camera);
+    return views.columns.pick(ndc, stage.camera);
   }
-  const detachBelt = attachBeltInput(canvas, {
+  const detachColumns = attachColumnInput(canvas, {
     pick: pickShip,
-    onTap: hit => ('recall' in hit ? recall(hit.recall) : launch(hit.id, hit.slot)),
-    visibleIds: () => (game ? views.belt.visibleIds(game.belt) : []),
+    onTap: hit => ('recall' in hit ? recall(hit.recall) : launch(hit.column, hit.slot)),
+    columns: () => game?.columns.length ?? 0,
   });
   const detachDrag = attachDragRotate(canvas, (x, y) => views?.asteroid.drag(x, y), {
     accept: e => !pickShip(e.clientX, e.clientY),
@@ -121,7 +121,7 @@ export function startSolo(root, locale) {
   function placeViews({ asteroidY, hangarY } = stage.anchors) {
     views?.asteroid.setY(asteroidY);
     views?.hangar.setY(hangarY);
-    views?.belt.setY(hangarY);
+    views?.columns.setY(hangarY);
     if (views) {
       // Sonnenschatten folgt der Figur (voller Radius – beim Laden wächst sie erst herein)
       const radius = views.asteroid.radius;
@@ -135,7 +135,7 @@ export function startSolo(root, locale) {
       // altes Level schrumpft weg, statt zu verschwinden; Effekte (Schüsse, Funken) enden sofort
       views.asteroid.vanish();
       views.hangar.vanish();
-      views.belt.vanish();
+      views.columns.vanish();
       views.effects.dispose();
       outgoing.push({ views, game });
     }
@@ -151,7 +151,7 @@ export function startSolo(root, locale) {
     views = {
       asteroid: createAsteroidView(stage.scene, game.asteroid, game.level, { glitch: !!game.level.boss }),
       hangar: createHangarView(stage.scene, game.level.slots),
-      belt: createBeltView(stage.scene, game.level.slots, { moreText: count => t('game.more', { count }), design: shipDesign() }),
+      columns: createColumnView(stage.scene, game.columns.length, game.level.slots, { moreText: count => t('game.more', { count }), design: shipDesign() }),
       effects: createEffectsView(stage.scene, stage.camera),
     };
     placeViews();
@@ -180,34 +180,33 @@ export function startSolo(root, locale) {
 
   const playing = () => game && !options?.open && !dialog.open;
 
-  /** Flieger vom Band starten (`slot`: die Plattform darüber, bevorzugt; null = egal) */
-  function launch(id, slot) {
+  /** vordersten Flieger einer Spalte starten (`slot`: die Plattform darüber, bevorzugt; null = die über der Spalte) */
+  function launch(column, slot) {
     if (!playing()) return;
-    const ship = game.belt.find(item => item.ship.id === id)?.ship;
-    if (!ship) return;
+    if (!game.columns[column]?.length) return;
     if (picking === 'recolor') {
-      // Farbwechsel: dieser Flieger gibt die Farbe vor
-      const events = game.special('recolor', id);
-      if (!events.length) return views.belt.shake(ship);
+      // Farbwechsel: der vorderste Flieger dieser Spalte gibt die Farbe vor
+      const events = game.special('recolor', column);
+      if (!events.length) return views.columns.shake(column);
       setPicking(null);
       handle(events);
       refreshSpecials();
       return;
     }
-    const status = game.canLaunch(id);
+    const status = game.canLaunch(column);
     if (status === 'full') {
-      views.belt.shake(ship);
+      views.columns.shake(column);
       sound.play('nope');
     }
     if (status !== 'ok') return;
-    handle(game.launch(id, slot ?? 0));
+    handle(game.launch(column, slot ?? views.columns.slotAbove(column)));
     hint.done();
     tutorial?.done();
     tutorial = null;
-    views.belt.setIndicator(null);
+    views.columns.setIndicator(null);
   }
 
-  /** Special Zurückziehen: Flieger von dieser Plattform zurück in die Luke */
+  /** Special Zurückziehen: Flieger von dieser Plattform zurück vorn in die Spalte */
   function recall(slot) {
     if (!playing()) return;
     const events = game.special('recall', slot);
@@ -223,23 +222,18 @@ export function startSolo(root, locale) {
   function handle(events) {
     for (const e of events) try {
       if (e.type === 'launch') {
-        views.hangar.add(e.slot, e.ship, views.belt.take(e.ship));
+        views.hangar.add(e.slot, e.ship, views.columns.take(e.ship));
         sound.play('launch', e.ship.special === 'bomber');
-      } else if (e.type === 'drop') {
-        views.belt.drop(e.ship);
-        sound.play('drop');
-        if (e.ship.special === 'bomber') toast.show(t('game.bomberGone'));
-      } else if (e.type === 'defuse') {
-        views.asteroid.defuse(e.crystal);
-        sound.play('defuse');
-      } else if (e.type === 'pad') {
+      } else if (e.type === 'skip') views.columns.skip(e.ship);
+      else if (e.type === 'pad') {
         views.hangar.addPad(e.slot);
         sound.play('pad');
       } else if (e.type === 'recolor') {
         views.asteroid.recolor(e.voxels);
         sound.play('recolor');
       } else if (e.type === 'recall') {
-        views.hangar.recall(e.slot, views.belt.hatchPosition());
+        views.hangar.recall(e.slot, views.columns.frontPosition(e.column));
+        views.columns.arrive(e.ship, RECALL_TIME * 0.8);
         sound.play('recall');
       } else if (e.type === 'blocked') sound.play('blocked');
       else if (e.type === 'leave') sound.play('leave');
@@ -285,7 +279,7 @@ export function startSolo(root, locale) {
   function useSpecial(id) {
     if (!playing()) return;
     if (id === 'recolor' || id === 'recall') {
-      // erst ein Ziel wählen (Flieger auf dem Band bzw. auf dem Deck); nochmal tippen bricht ab
+      // erst ein Ziel wählen (Spalte bzw. Flieger auf dem Deck); nochmal tippen bricht ab
       setPicking(picking === id ? null : id);
       if (picking) toast.show(t(id === 'recall' ? 'special.recallPick' : 'special.pick'));
       return;
@@ -333,14 +327,13 @@ export function startSolo(root, locale) {
     );
   }
 
-  function lost({ reason, color }) {
-    const ammo = reason === 'ammo';
+  function lost() {
     chargeNova();
     saveNova();
     sound.play('lost');
     dialog.show({
-      heading: t(ammo ? 'game.lostAmmo' : 'game.lost'),
-      body: ammo ? t('game.lostAmmoText', { color: t(`colors.${color}`) }) : t('game.lostText'),
+      heading: t('game.lost'),
+      body: t('game.lostText'),
       label: t('game.again'),
       run: () => load(index),
     });
@@ -350,31 +343,29 @@ export function startSolo(root, locale) {
     outgoing = outgoing.filter(({ views: old, game: was }) => {
       old.asteroid.update(dt);
       old.hangar.update(was.slots, dt);
-      old.belt.update(was.belt, was.queue.length, 0, dt);
-      if (!old.asteroid.gone || !old.hangar.gone || !old.belt.gone) return true;
+      old.columns.update(was.columns, dt);
+      if (!old.asteroid.gone || !old.hangar.gone || !old.columns.gone) return true;
       old.asteroid.dispose();
       old.hangar.dispose();
-      old.belt.dispose();
+      old.columns.dispose();
       return false;
     });
-    // Tutorial (Level 1): Handschuh folgt dem vordersten Flieger; reagiert man nicht, hält es das Spiel an
+    // Tutorial (Level 1): Pyramide über dem vordersten Flieger der mittleren Spalte; reagiert man nicht, hält es das Spiel an
     if (tutorial && game && views && !options?.open) {
-      const front = game.belt.find(item => item.pos <= BELT_LENGTH - 0.5);
-      views.belt.setIndicator(front?.ship.id ?? null);
-      const ndc = front && views.belt.screenPosition(front.ship.id, stage.camera);
+      const front = game.columns[Math.floor(game.columns.length / 2)]?.[0] ?? game.columns.find(c => c.length)?.[0];
+      views.columns.setIndicator(front?.id ?? null);
+      const ndc = front && views.columns.screenPosition(front.id, stage.camera);
       const box = canvas.getBoundingClientRect();
-      tutorial.update(dt, ndc ? { x: ((ndc.x + 1) / 2) * box.width, y: ((1 - ndc.y) / 2) * box.height } : null, front?.pos);
+      tutorial.update(dt, ndc ? { x: ((ndc.x + 1) / 2) * box.width, y: ((1 - ndc.y) / 2) * box.height } : null);
     }
-    views?.belt.updateIndicator(dt);   // Tutorial-Pyramide dreht sich auch in der Pause weiter
+    views?.columns.updateIndicator(dt);   // Tutorial-Pyramide dreht sich auch in der Pause weiter
     if (!game || options?.open || tutorial?.paused) return stage.glitch(null);
     views.asteroid.rotate(game.spin * dt);   // je weniger übrig, desto langsamer (core/game.js → spin)
     views.asteroid.update(dt);
     stage.glitch(views.asteroid.glitchState());   // Boss: Farbgeister als Pixel-Shader (stage.js)
     handle(game.step(dt, views.asteroid.cameraInGrid(stage.camera), shipInGrid));
     views.hangar.update(game.slots, dt);
-    views.belt.update(game.belt, game.queue.length, game.state === 'play' ? game.speed : 0, dt, {
-      finished: ship => !game.asteroid.aliveByColor.get(ship.color),   // Farbe fertig: grau (Falle)
-    });
+    views.columns.update(game.columns, dt, { full: !game.slots.includes(null) });
     views.effects.update(dt, game.shots, (shot, target, normal) => {
       views.asteroid.worldPosition(shot.voxel, target);
       views.asteroid.normalToWorld(shot.normal, normal);
@@ -416,14 +407,14 @@ export function startSolo(root, locale) {
     saveNova();
     tutorial?.dispose();
     detachProfiler();
-    detachBelt();
+    detachColumns();
     detachDrag();
     playObserver.disconnect();
     views.effects.dispose();   // die der herausschrumpfenden Level sind schon weg (load)
     for (const v of [views, ...outgoing.map(o => o.views)]) {
       v.asteroid.dispose();
       v.hangar.dispose();
-      v.belt.dispose();
+      v.columns.dispose();
     }
     stage.dispose();
     document.documentElement.dataset.boss = '';

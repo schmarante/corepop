@@ -9,13 +9,17 @@ import { createRng } from '../core/rng.js';
 /** Einstellung für Modelle, die in keinem Level stecken – damit man sie trotzdem sieht */
 const PREVIEW_DEFAULTS = { radius: 8, skin: 1, core: [['y'], ['b', 'p'], ['g'], ['r']], slots: 4, ships: { 50: 2, 100: 1 }, crystals: 2 };
 
-/** @returns {{ id: string, levelIndex: number | null, level: object }[]} je Modell ein Eintrag */
+/** @returns {{ id: string, levelIndex: number | null, level: object }[]} je Level ein Eintrag (Varianten wie die Maske
+ *  mit Händen eigens), danach Modelle, die in keinem Level stecken */
 export function modelCatalog() {
-  return Object.keys(MODELS).map(id => {
-    const levelIndex = LEVELS.findIndex(l => l.model.type === id);
-    const level = levelIndex >= 0 ? LEVELS[levelIndex] : { ...PREVIEW_DEFAULTS, model: { type: id }, seed: `preview-${id}` };
-    return { id, levelIndex: levelIndex >= 0 ? levelIndex : null, level };
+  const used = LEVELS.map((level, levelIndex) => {
+    const variants = Object.keys(level.model).filter(k => k !== 'type' && level.model[k] === true);
+    return { id: [level.model.type, ...variants].join(' + '), levelIndex, level };
   });
+  const unused = Object.keys(MODELS)
+    .filter(id => !LEVELS.some(l => l.model.type === id))
+    .map(id => ({ id, levelIndex: null, level: { ...PREVIEW_DEFAULTS, model: { type: id }, seed: `preview-${id}` } }));
+  return [...used, ...unused];
 }
 
 /** Körper eines Eintrags bauen – mit `cut` ist die vordere Hälfte (z > 0) entfernt: Blick auf die Lolli-Schichten */

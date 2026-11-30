@@ -6,6 +6,8 @@
 // schmaler dunkler Mundschlitz. Hinten eine flache, dunkle Rückplatte mit braunem Riemen und cremefarbener Schnalle.
 // Die Augen sind tiefe, dunkle Höhlen – darin sitzen die beiden Spreng-Kristalle (`crystals`), von vorn treffbar.
 // Der bunte Kern steckt im dicken Maskenkörper.
+// Variante `hands` (Endboss): Links und rechts kommen zwei Hände hinter der Maske hervor und greifen nach uns – Unterarm
+// von hinten, Handfläche zur Kamera, die Finger gespreizt und zu Krallen nach vorn gekrümmt, rosa Krallenspitzen.
 
 /** Farben der Außenhaut (für Tests/Übersicht) */
 export const SKIN_COLORS = ['w', 'z', 'k', 'n', 'h', 'u', 'c'];
@@ -45,8 +47,9 @@ const TRIANGLES = [
   ['M0', 'M1', 'C0'], ['M1', 'J1', 'C0'], ['M1', 'K2', 'J1'], ['C0', 'J1', 'CB'],
 ];
 
-/** @param {{ radius: number }} params  radius: halbe Höhe (Kinnspitze bis Kammspitze) in Voxeln */
-export function maskModel({ radius: R }) {
+/** @param {{ radius: number, hands?: boolean }} params  radius: halbe Höhe (Kinnspitze bis Kammspitze) in Voxeln,
+ *   hands: zwei greifende Hände seitlich (Endboss) */
+export function maskModel({ radius: R, hands = false }) {
   const s = R / 24;
   const g = 0.92 * s;                   // Maße der Facetten-Ecken (für radius 24 entworfen), etwas kleiner: Platz für den Kamm
   const shiftY = -Math.round(1 * s);    // Kamm oben ragt heraus → Maske leicht nach unten
@@ -109,20 +112,25 @@ export function maskModel({ radius: R }) {
     return z <= ridge && z >= -5.5 * s + t * 3 * s;
   };
 
+  const hand = hands ? createHand(s) : null;
+  const maskSolid = (x, y, z) => {
+    const Y = y - shiftY;
+    const f = facetAt(x, Y);
+    if (f && z <= height(f, x, Y) + 0.5 && z >= backAt(f, x, Y)) {
+      if (inEyeHole(x, Y) && z > eye.floor) return false;
+      if (inMouth(x, Y) && z > height(f, x, Y) - 2) return false;
+      return true;
+    }
+    return inSpike(x, Y, z);
+  };
+
   return {
-    bounds: Math.ceil(R) + 1,
+    bounds: Math.ceil(hands ? R * 1.25 : R) + 1,
     crystals: [-1, 1].map(k => [k * eye.x, eye.y + shiftY, eye.floor]),
-    solid(x, y, z) {
-      const Y = y - shiftY;
-      const f = facetAt(x, Y);
-      if (f && z <= height(f, x, Y) + 0.5 && z >= backAt(f, x, Y)) {
-        if (inEyeHole(x, Y) && z > eye.floor) return false;
-        if (inMouth(x, Y) && z > height(f, x, Y) - 2) return false;
-        return true;
-      }
-      return inSpike(x, Y, z);
-    },
+    solid: (x, y, z) => !!hand?.part(x, y, z) || maskSolid(x, y, z),
     skin(x, y, z) {
+      const part = hand?.part(x, y, z);
+      if (part && !maskSolid(x, y, z)) return part;
       const Y = y - shiftY;
       const f = facetAt(x, Y);
       const strap = Math.abs(Y - eye.y) <= 1.6 * s;   // Riemen auf Augenhöhe
@@ -157,6 +165,68 @@ export function maskModel({ radius: R }) {
       return f.tone;
     },
   };
+}
+
+/**
+ * Greifende Hand (rechts, x > 0; links gespiegelt): Handfläche zur Kamera, vier Finger erst nach oben, dann zu Krallen
+ * nach vorn gekrümmt, Daumen nach innen, Unterarm schräg nach hinten unten. Maße für radius 24 (Faktor s).
+ * @returns {{ part: (x, y, z) => string | null }}  Hautfarbe des Handteils an dieser Stelle oder null
+ */
+function createHand(s) {
+  // Lage: Mitte der Handfläche, leicht zur Maske gedreht (um y) und nach innen geneigt (um z)
+  const center = [23.5 * s, 2 * s, 3 * s];
+  const turn = 0.45;   // rad um y: Handfläche schaut etwas zur Mitte
+  const lean = 0.3;    // rad um z: Finger neigen sich zur Maske
+  const [cy, sy, cz, sz] = [Math.cos(turn), Math.sin(turn), Math.cos(lean), Math.sin(lean)];
+  /** Welt → Hand-Koordinaten (x quer, innen = −x; y = Fingerrichtung; z = aus der Handfläche zur Kamera) */
+  const toLocal = (x, y, z) => {
+    let px = Math.abs(x) - center[0];
+    let py = y - center[1];
+    const pz = z - center[2];
+    // erst Neigung um z zurück, dann Drehung um y
+    [px, py] = [px * cz + py * sz, -px * sz + py * cz];
+    return [px * cy + pz * sy, py, -px * sy + pz * cy];
+  };
+  const k = s;
+  // Finger: [x, Länge-Faktor] – Mittelfinger am längsten, gespreizt wie ein Fächer; Krümmung: hoch, dann nach vorn (zur
+  // Kamera) – Krallen
+  const fingers = [[-3.4, 0.9], [-1.15, 1.1], [1.15, 1.05], [3.4, 0.85]].map(([fx, f]) => {
+    const base = [fx * k, 4 * k, 0];
+    const knuckle = [fx * k * 1.35, (4 + 5 * f) * k, 1.2 * k];
+    const tip = [fx * k * 1.6, (4 + 6.5 * f) * k, (1.2 + 5.5 * f) * k];
+    return { segments: [[base, knuckle], [knuckle, tip]], tip, r: 1.05 * k };
+  });
+  const thumb = { segments: [[[-3.6 * k, -1.5 * k, 0.4 * k], [-6.6 * k, 1.6 * k, 2.4 * k]], [[-6.6 * k, 1.6 * k, 2.4 * k], [-7.2 * k, 3.4 * k, 5.6 * k]]], tip: [-7.2 * k, 3.4 * k, 5.6 * k], r: 1.2 * k };
+  const forearm = [[0, -4 * k, -0.8 * k], [2.5 * k, -13 * k, -8 * k]];
+  const CLAW = 1.7 * k;   // so nah an der Fingerspitze: rosa Kralle
+
+  return {
+    part(x, y, z) {
+      if (Math.abs(x) < 15 * s) return null;   // schneller Ausschluss: Hände liegen seitlich
+      const p = toLocal(x, y, z);
+      for (const finger of [...fingers, thumb])
+        for (const [a, b] of finger.segments)
+          if (segmentDistance(p, a, b) <= finger.r) return dist(p, finger.tip) <= CLAW ? 'h' : 'z';
+      // Handfläche: abgerundete Platte, vorn hell (Handfläche), hinten dunkel (Handrücken)
+      const [lx, ly, lz] = p;
+      if ((Math.abs(lx) / (4.6 * k)) ** 4 + (Math.abs(ly) / (4.8 * k)) ** 4 + (Math.abs(lz) / (1.9 * k)) ** 4 <= 1) return lz > 0 ? 'w' : 'k';
+      // Unterarm (zur Hand hin dünner) mit rosa Manschette am Handgelenk
+      const t = segmentT(p, ...forearm);
+      if (segmentDistance(p, ...forearm) <= (2.4 + t * 0.8) * k) return t < 0.12 ? 'h' : 'k';
+      return null;
+    },
+  };
+}
+
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+/** Anteil 0 … 1 der Projektion von p auf die Strecke a → b */
+function segmentT(p, a, b) {
+  const ab = sub(b, a);
+  return Math.max(0, Math.min(1, dot(sub(p, a), ab) / dot(ab, ab)));
+}
+function segmentDistance(p, a, b) {
+  const t = segmentT(p, a, b);
+  return dist(p, [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
 }
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];

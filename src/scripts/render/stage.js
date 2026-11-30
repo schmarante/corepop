@@ -14,13 +14,13 @@ import { attachShipBatches } from './ship-model.js';
 const FOV = 50;
 const MIN_HALF_WIDTH = 6.2;   // so viel Welt muss links und rechts der Mitte sichtbar sein (Hangar-Reihe mit 5 Plattformen)
 // Senkrechter Stapel im freien Bereich (Welteinheiten): Körper oben, darunter Deck, darunter die Warteschlange
-// (Förderband, render/belt-view.js). Was an Höhe übrig ist, verteilt sich auf die Lücken (SLACK).
+// (Spalten, render/column-view.js). Was an Höhe übrig ist, verteilt sich auf die Lücken (SLACK).
 const STACK = {
   top: 0.4,          // Rand oben
   body: 5.2,         // halbe Höhe, die der Körper braucht (inkl. Taumeln)
   bodyToHangar: 6.3, // Körpermitte → Schiff auf der Plattform
-  hangarToEnd: 5.3,  // Schiff auf der Plattform → Unterkante des Förderbands (render/belt-view.js)
-  bottom: 1.6,       // Rand unten: das Band klebt nicht am Bildschirmrand
+  hangarToEnd: 7.1,  // Schiff auf der Plattform → Unterkante der Spalten mit „+n“ (render/column-view.js)
+  bottom: 1.0,       // Rand unten: die Spalten kleben nicht am Bildschirmrand
 };
 const STACK_HEIGHT = STACK.top + STACK.body + STACK.bodyToHangar + STACK.hangarToEnd + STACK.bottom;
 const SLACK = { top: 0.3, gap: 0.3 };   // Anteile der übrigen Höhe; der Rest kommt unten dazu

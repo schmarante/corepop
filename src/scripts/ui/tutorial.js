@@ -1,13 +1,12 @@
-// Tutorial im ersten Level: Über dem vordersten Flieger auf dem Band dreht und federt eine kleine gelbe Pyramide
-// (3D, render/belt-view.js → setIndicator; der Modus steuert sie), darüber eine Sprechblase („Klick auf die Schiffe!“).
-// (Ein Comic-Handschuh wurde verworfen – der erste Entwurf las sich wie ein Mittelfinger.) Reagiert man nicht (IDLE) oder kommt der Flieger dem Bandende
-// nahe (PAUSE_AT), pausiert das Spiel (`paused` – der Modus hält dann Band und Figur an) und eine Fokus-Maske dunkelt
+// Tutorial im ersten Level: Über dem vordersten Flieger einer Spalte dreht und federt eine kleine gelbe Pyramide
+// (3D, render/column-view.js → setIndicator; der Modus steuert sie), darüber eine Sprechblase („Klick auf die Schiffe!“).
+// (Ein Comic-Handschuh wurde verworfen – der erste Entwurf las sich wie ein Mittelfinger.) Reagiert man nicht (IDLE),
+// pausiert das Spiel (`paused` – der Modus hält dann die Figur an) und eine Fokus-Maske dunkelt
 // alles außer dem Flieger ab. Mit dem ersten gestarteten Flieger ist das Tutorial fertig (auf diesem Gerät gemerkt).
 // Die Ebene lässt Antippen durch (pointer-events: none) – getippt wird wie sonst auf den Flieger im Canvas.
 // Darstellung: .tutorial-* in styles/global.css. Nichts poppt: Maske und Blase blenden, die Pyramide wächst.
 const KEY = 'corepop:tutorial';
 const IDLE = 2.5;       // s ohne Antippen → Pause + Fokus-Maske
-const PAUSE_AT = 1.4;   // Bandplatz: spätestens hier pausieren, damit der Flieger nicht herunterfällt
 const FADE = 300;       // ms
 
 /** schon einmal durchgespielt? */
@@ -34,20 +33,19 @@ export function createTutorial(container, text) {
   let finished = false;
 
   return {
-    /** hält das Spiel an (Modus: Band und Figur stehen) */
+    /** hält das Spiel an (Modus: Figur und Hangar stehen) */
     get paused() {
       return paused && !finished;
     },
     /**
-     * je Bild: `target` = Bildschirmpunkt des vordersten Fliegers relativ zum Container ({ x, y } in px) oder null,
-     * `frontPos` = sein Bandplatz (Pause, bevor er herunterfällt)
+     * je Bild: `target` = Bildschirmpunkt des vordersten Fliegers relativ zum Container ({ x, y } in px) oder null
      */
-    update(dt, target, frontPos = Infinity) {
+    update(dt, target) {
       if (finished) return;
       layer.classList.toggle('has-target', !!target);
       if (!target) return;
       if (!paused) idle += dt;
-      if (!paused && (idle >= IDLE || frontPos < PAUSE_AT)) {
+      if (!paused && idle >= IDLE) {
         paused = true;
         layer.classList.add('is-paused');
       }
